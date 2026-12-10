@@ -1,0 +1,771 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DSH 账号切换</title>
+    <style>
+      :root {
+        --bg: #f4f5f9;
+        --panel: #ffffff;
+        --text: #1a1c23;
+        --muted: #6b7280;
+        --line: #e5e7ef;
+        --ok: #0f9d74;
+        --warn: #b45309;
+        --danger: #b91c1c;
+        --shadow: 0 10px 30px rgba(24, 28, 45, 0.06);
+        font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(1400px 500px at 15% -10%, #e8eaff 0%, transparent 60%),
+          radial-gradient(1200px 500px at 95% 0%, #e2f7ef 0%, transparent 55%),
+          var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+      }
+      .page { max-width: 1040px; margin: 0 auto; padding: 40px 24px 64px; }
+      header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+      .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 650; letter-spacing: .2px; }
+      .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #6d5efc, #0f9d74); box-shadow: 0 0 0 4px rgba(109, 94, 252, .12); }
+      .meta { color: var(--muted); font-size: 13px; }
+      .meta code { font-size: 12px; }
+
+      .banner {
+        margin-top: 22px; padding: 14px 16px; border-radius: 12px; font-size: 13.5px; line-height: 1.6;
+        border: 1px solid #fde68a; background: #fffbeb; color: #92400e;
+      }
+      .banner.error { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+      .banner strong { font-weight: 650; }
+      .hidden { display: none !important; }
+
+      .toolbar { display: flex; align-items: center; justify-content: flex-end; margin-top: 18px; }
+      button {
+        font: inherit; border: 0; cursor: pointer; border-radius: 10px; padding: 10px 16px;
+        transition: transform .08s ease, box-shadow .2s ease, background .2s ease, opacity .2s ease;
+      }
+      button:active { transform: translateY(1px); }
+      button:disabled { cursor: default; opacity: .55; }
+      .ghost {
+        background: #fff; border: 1px solid var(--line); color: var(--text);
+        box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+      }
+      .ghost:hover:not(:disabled) { border-color: #cfd3e1; }
+      .primary {
+        background: var(--accent, #4f46e5); color: #fff; font-weight: 600;
+        box-shadow: 0 8px 18px color-mix(in srgb, var(--accent, #4f46e5) 28%, transparent);
+      }
+      .primary:hover:not(:disabled) { filter: brightness(1.04); }
+      .primary.danger { --accent: #dc2626; }
+      .ghost.danger { color: #b91c1c; border-color: #fecaca; }
+      .ghost.danger:hover:not(:disabled) { border-color: #fca5a5; background: #fef2f2; }
+
+      .cards { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+      @media (max-width: 760px) { .cards { grid-template-columns: 1fr; } }
+
+      .card {
+        position: relative; background: var(--panel); border: 1px solid var(--line);
+        border-radius: 18px; padding: 22px 22px 20px; box-shadow: var(--shadow);
+        display: flex; flex-direction: column; min-height: 268px;
+        transition: border-color .2s ease, box-shadow .2s ease;
+      }
+      .card::before {
+        content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; border-radius: 18px 18px 0 0;
+        background: var(--accent); opacity: .25;
+      }
+      .card.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 16px 38px color-mix(in srgb, var(--accent) 16%, transparent); }
+      .card.active::before { opacity: 1; }
+
+      .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+      .tag {
+        font-size: 12px; padding: 4px 9px; border-radius: 999px; background: #f3f4f8; color: var(--muted);
+        border: 1px solid var(--line); white-space: nowrap;
+      }
+      .tag.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 9%, #fff); font-weight: 600; }
+      .tag.bad { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+
+      .card h2 { margin: 14px 0 2px; font-size: 22px; letter-spacing: .2px; }
+      .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+
+      .model-row { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+      .model-label { color: var(--muted); font-size: 12.5px; }
+      .model-select {
+        font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line);
+        background: #fbfbfe; color: var(--text); max-width: 240px; flex: 1;
+      }
+      .model-select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); border-color: var(--accent); }
+      .model-count { color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+
+      dl { margin: 0 0 18px; display: grid; gap: 9px; }
+      dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: baseline; }
+      dt { color: var(--muted); font-size: 12.5px; }
+      dd { margin: 0; font-size: 13.5px; word-break: break-all; }
+      dd.mono, .mono { font-family: "Cascadia Mono", Consolas, "Courier New", monospace; font-size: 12.5px; }
+      .ok { color: var(--ok); }
+      .bad { color: var(--danger); }
+      .note { margin-top: auto; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+      .card-actions { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+      .card-actions .primary { flex: 1; }
+      .test-result { margin-top: 10px; font-size: 12.5px; line-height: 1.5; word-break: break-word; }
+      .test-result.ok { color: var(--ok); }
+      .test-result.bad { color: var(--danger); }
+
+      .panel {
+        margin-top: 22px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+        padding: 20px 22px; box-shadow: var(--shadow);
+      }
+      .panel h3 { margin: 0 0 12px; font-size: 14px; letter-spacing: .2px; }
+      .links { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+      .links li { display: grid; grid-template-columns: 128px 1fr; gap: 12px; font-size: 12.5px; align-items: start; }
+      .links .label { color: var(--muted); }
+      .links .path { word-break: break-all; }
+      .links .arrow { color: #9aa1b4; margin: 0 6px; }
+      .links .target { color: #3f4557; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+      .links .state { font-size: 11.5px; color: var(--muted); margin-left: 6px; }
+      .links .state.ok { color: var(--ok); }
+      .links .state.bad { color: var(--danger); }
+
+      .hint { color: var(--muted); font-size: 13px; line-height: 1.75; margin: 0; }
+      .hint code { background: #f3f4f8; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 12px; }
+      .hint li { margin: 4px 0; }
+
+      #toast {
+        position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 14px);
+        background: #16181f; color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 13.5px;
+        opacity: 0; pointer-events: none; transition: opacity .2s ease, transform .2s ease; max-width: min(560px, 90vw);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, .25); line-height: 1.5;
+      }
+      #toast.show { opacity: 1; transform: translate(-50%, 0); }
+      #toast.bad { background: #7f1d1d; }
+
+      .modal {
+        position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-start; justify-content: center;
+        padding: 6vh 16px; background: rgba(17, 20, 30, .45); backdrop-filter: blur(2px); overflow-y: auto;
+      }
+      .modal-card {
+        width: min(680px, 100%); background: #fff; border-radius: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, .25);
+        padding: 22px 24px 20px;
+      }
+      .modal-card.small { width: min(460px, 100%); }
+      .delete-text { margin: 0 0 12px; font-size: 13.5px; line-height: 1.7; color: #3f4557; }
+      .modal-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+      .modal-card h2 { margin: 0; font-size: 18px; }
+      .icon-btn { background: transparent; font-size: 22px; line-height: 1; padding: 2px 8px; color: var(--muted); border: 0; cursor: pointer; }
+      .icon-btn:hover { color: var(--text); }
+
+      form label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+      form input, form select, form textarea {
+        display: block; width: 100%; margin-top: 5px; font: inherit; font-size: 13.5px; color: var(--text);
+        border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; background: #fbfbfe;
+      }
+      form input[readonly] { color: var(--muted); background: #f3f4f8; }
+      form textarea { resize: vertical; min-height: 84px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+      form input:focus, form select:focus, form textarea:focus {
+        outline: 2px solid rgba(79, 70, 229, .25); border-color: #4f46e5; background: #fff;
+      }
+      form small { display: block; margin-top: 4px; color: #9aa1b4; font-size: 11.5px; }
+      label.checkline { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 12.5px; margin: -2px 0 12px; }
+      label.checkline input[type="checkbox"] { width: auto; margin: 0; }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+      @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+      .modal-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+      .modal-actions .spacer { flex: 1; }
+      .form-error {
+        margin: 12px 0 0; padding: 9px 12px; border-radius: 9px; font-size: 12.5px;
+        color: #991b1b; background: #fef2f2; border: 1px solid #fecaca; white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div class="brand"><span class="dot"></span>DSH 账号切换</div>
+        <div class="meta">默认模型与凭据 · 来源软链接 · 热重载</div>
+      </header>
+
+      <div id="banner" class="banner hidden"></div>
+      <div class="toolbar">
+        <button id="addAccount" class="ghost" type="button">＋ 新增账号</button>
+        <button id="refresh" class="ghost" type="button">刷新状态</button>
+      </div>
+
+      <section id="cards" class="cards" aria-live="polite"></section>
+
+      <section class="panel">
+        <h3>来源与软链接</h3>
+        <ul id="links" class="links"></ul>
+      </section>
+
+      <section class="panel">
+        <h3>说明</h3>
+        <ul class="hint">
+          <li>切换会改写 <code>.dsh/profiles/desktop/cordis.patch.yml</code> 中 <code>agent-default-model</code> 的 provider/model，并把 Codex 的 Key 同步为凭据库中的 <code>CODEX_API_KEY</code>；DSH 运行中会自动重载配置。</li>
+          <li>已经打开的会话如果手动选过模型，以会话内模型为准；新建会话使用新的默认值。</li>
+          <li>切换没有删除任何账号：两个供应商始终并存，页面只改默认项。</li>
+          <li>Codex 的 Key 只在本地脚本里读取并写入凭据库，不会显示在页面上；每次切换都会以 <code>auth.json</code> 的最新内容为准。</li>
+          <li>「新增账号」会把账号写进 <code>accounts.json</code>，Key 写进凭据库；支持先「拉取模型」再保存。</li>
+        </ul>
+      </section>
+    </div>
+
+    <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <header>
+          <h2 id="modalTitle">新增 OpenAI 兼容账号</h2>
+          <button id="modalClose" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </header>
+        <form id="accountForm" novalidate>
+          <div class="grid2">
+            <label>账号 id
+              <input name="id" placeholder="例如 mydeepseek" required />
+              <small>小写字母/数字/连字符，2–31 位，保存后不可改</small>
+            </label>
+            <label>显示名称
+              <input name="label" placeholder="例如 DeepSeek (公司)" required />
+            </label>
+            <label>副标题
+              <input name="subtitle" placeholder="例如 api.example.com · OpenAI 兼容" />
+            </label>
+            <label>供应商名
+              <input name="provider" placeholder="默认同账号 id" />
+              <small>写入 profile 的 provider key，需唯一</small>
+            </label>
+          </div>
+          <label>接口地址
+            <input name="baseURL" placeholder="https://api.example.com/v1" required />
+          </label>
+          <div class="grid2">
+            <label>协议
+              <select name="api">
+                <option value="openai-completions">openai-completions（chat/completions）</option>
+                <option value="openai-responses">openai-responses（responses）</option>
+              </select>
+            </label>
+            <label>凭据引用
+              <input name="credentialRef" readonly />
+              <small>自动生成，例如 MYDEEPSEEK_API_KEY</small>
+            </label>
+          </div>
+          <label>API Key（可选，稍后也能用 set-key 写入）
+            <input name="key" type="password" autocomplete="off" placeholder="sk-..." />
+          </label>
+          <label class="checkline">
+            <input type="checkbox" name="saveKeyInConfig" />
+            把 Key 同时写进 accounts.json（明文，便于整体复制到其它机器）
+          </label>
+          <div class="grid2">
+            <label>上下文窗口（可选）
+              <input name="contextWindow" type="number" min="1" placeholder="131072" />
+            </label>
+            <label>最大输出（可选）
+              <input name="maxTokens" type="number" min="1" placeholder="8192" />
+            </label>
+          </div>
+          <label>模型（每行一个；留空则保存时自动从端点拉取）
+            <textarea name="models" rows="4" placeholder="deepseek-chat&#10;deepseek-reasoner"></textarea>
+          </label>
+          <div class="modal-actions">
+            <button id="pullModels" class="ghost" type="button">拉取模型</button>
+            <span class="spacer"></span>
+            <button id="cancelAdd" class="ghost" type="button">取消</button>
+            <button type="submit" class="primary" style="--accent:#4f46e5">保存并刷新</button>
+          </div>
+          <p id="formError" class="form-error hidden"></p>
+        </form>
+      </div>
+    </div>
+
+    <div id="deleteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="deleteTitle">
+      <div class="modal-card small">
+        <header>
+          <h2 id="deleteTitle">删除账号</h2>
+          <button id="deleteClose" class="icon-btn" type="button" aria-label="关闭">×</button>
+        </header>
+        <p id="deleteText" class="delete-text"></p>
+        <label class="checkline">
+          <input id="deleteRemoveKey" type="checkbox" />
+          同时删除凭据库中的 Key（不可恢复；不勾选则只删账号配置）
+        </label>
+        <p id="deleteError" class="form-error hidden"></p>
+        <div class="modal-actions">
+          <span class="spacer"></span>
+          <button id="deleteCancel" class="ghost" type="button">取消</button>
+          <button id="deleteConfirm" class="primary danger" type="button">确认删除</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" role="status"></div>
+
+    <script>
+      const state = { status: null, busy: false };
+      const cardsEl = document.getElementById('cards');
+      const linksEl = document.getElementById('links');
+      const bannerEl = document.getElementById('banner');
+      const toastEl = document.getElementById('toast');
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+      }
+
+      function toast(message, bad = false) {
+        toastEl.textContent = message;
+        toastEl.classList.toggle('bad', bad);
+        toastEl.classList.add('show');
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => toastEl.classList.remove('show'), 4200);
+      }
+
+      async function api(path, options = {}) {
+        const response = await fetch(path, {
+          headers: { 'content-type': 'application/json' },
+          ...options,
+        });
+        let data = null;
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+        if (!response.ok || !data || data.ok === false) {
+          const error = new Error((data && data.message) || `请求失败（HTTP ${response.status}）`);
+          error.hint = data && data.hint;
+          throw error;
+        }
+        return data;
+      }
+
+      function renderBanner() {
+        const status = state.status;
+        bannerEl.className = 'banner hidden';
+        if (!status) return;
+        if (!status.setupComplete) {
+          bannerEl.classList.remove('hidden');
+          bannerEl.classList.add('error');
+          bannerEl.innerHTML =
+            '<strong>尚未完成初始化。</strong> 请在工具目录中右键以管理员身份运行 <code>setup.cmd</code>，' +
+            '它会创建指向 <code>.codex</code> 与 <code>.dsh</code> 的软链接。完成后点“刷新状态”。';
+          return;
+        }
+        if (status.warnings && status.warnings.length) {
+          bannerEl.classList.remove('hidden');
+          bannerEl.textContent = status.warnings.join('　');
+        }
+      }
+
+      function renderLinks() {
+        linksEl.replaceChildren();
+        if (!state.status) return;
+        for (const link of state.status.links) {
+          const item = el('li');
+          item.append(el('span', 'label', link.label));
+          const body = el('div', 'path');
+          body.append(el('span', 'target', link.path));
+          if (link.target) {
+            body.append(el('span', 'arrow', '→'));
+            body.append(el('span', 'target', link.target));
+          }
+          const badge = el('span', `state ${link.exists ? 'ok' : 'bad'}`, link.exists ? '可用' : '缺失');
+          body.append(badge);
+          if (!link.isLink && link.exists) {
+            body.append(el('span', 'state', '（实体文件）'));
+          }
+          item.append(body);
+          linksEl.append(item);
+        }
+      }
+
+      function renderCards() {
+        cardsEl.replaceChildren();
+        if (!state.status) return;
+        for (const account of state.status.accounts) {
+          const card = el('article', `card${account.active ? ' active' : ''}`);
+          card.style.setProperty('--accent', account.accent || '#4f46e5');
+
+          const top = el('div', 'card-top');
+          top.append(el('span', `tag${account.active ? ' on' : ''}`, account.active ? '使用中' : '待切换'));
+          top.append(el('span', 'tag', account.id));
+          card.append(top);
+          card.append(el('h2', null, account.label));
+          card.append(el('p', 'sub', account.subtitle));
+
+          const models = Array.isArray(account.models) ? account.models.filter(Boolean) : [];
+          if (models.length > 0) {
+            const wrap = el('div', 'model-row');
+            wrap.append(el('label', 'model-label', '模型'));
+            const select = el('select', 'model-select');
+            for (const id of models) {
+              const option = el('option', null, id);
+              option.value = id;
+              if (id === account.model) option.selected = true;
+              select.append(option);
+            }
+            select.addEventListener('change', () => {
+              state.selected = state.selected || {};
+              state.selected[account.id] = select.value;
+            });
+            wrap.append(select);
+            wrap.append(el('span', 'model-count', `${models.length} 个可选`));
+            card.append(wrap);
+          }
+
+          const dl = el('dl');
+          const row = (label, value, cls) => {
+            const wrap = el('div');
+            wrap.append(el('dt', null, label));
+            const dd = el('dd', cls || null, value);
+            wrap.append(dd);
+            dl.append(wrap);
+          };
+          row('供应商', account.provider);
+          if (account.detail) {
+            row('接口', account.detail.baseURL || '—', 'mono');
+            row('协议', account.detail.api || account.detail.wireAPI || '—');
+          }
+          row(
+            '凭据',
+            account.keyConfigured ? `已配置 · ${account.keyFrom || ''}` : `缺失 · ${account.keyFrom || 'credentials.yaml'}`,
+            account.keyConfigured ? 'ok' : 'bad',
+          );
+          card.append(dl);
+
+          if (account.note) card.append(el('p', 'note bad', account.note));
+
+          const actions = el('div', 'card-actions');
+          const switchButton = el('button', 'primary', account.active ? '使用中' : '切换到此账号');
+          switchButton.type = 'button';
+          switchButton.disabled = !state.status.setupComplete || state.busy;
+          switchButton.addEventListener('click', () => switchAccount(account));
+          actions.append(switchButton);
+
+          if (account.id === 'codex') {
+            const syncButton = el('button', 'ghost', '刷新模型');
+            syncButton.type = 'button';
+            syncButton.disabled = !state.status.setupComplete || state.busy;
+            syncButton.addEventListener('click', () => syncModels(syncButton));
+            actions.append(syncButton);
+          }
+
+          if (account.kind === 'codex' || account.kind === 'openai') {
+            const testButton = el('button', 'ghost', '测试连接');
+            testButton.type = 'button';
+            testButton.disabled = !state.status.setupComplete || state.busy;
+            testButton.addEventListener('click', () => testConnection(testButton, card, account));
+            actions.append(testButton);
+          }
+
+          const editButton = el('button', 'ghost', '编辑');
+          editButton.type = 'button';
+          editButton.disabled = !state.status.setupComplete || state.busy;
+          editButton.addEventListener('click', () => openEdit(account));
+          actions.append(editButton);
+
+          const deleteButton = el('button', 'ghost danger', '删除');
+          deleteButton.type = 'button';
+          deleteButton.disabled = state.status.accounts.length <= 1 || !state.status.setupComplete || state.busy;
+          deleteButton.addEventListener('click', () => openDelete(account));
+          actions.append(deleteButton);
+
+          card.append(actions);
+          cardsEl.append(card);
+        }
+      }
+
+      function render() {
+        renderBanner();
+        renderCards();
+        renderLinks();
+      }
+
+      async function refresh() {
+        try {
+          state.status = await api('/api/status');
+          render();
+        } catch (error) {
+          bannerEl.className = 'banner error';
+          bannerEl.textContent = `读取状态失败：${error.message}`;
+        }
+      }
+
+      async function switchAccount(account) {
+        if (state.busy) return;
+        state.busy = true;
+        renderCards();
+        try {
+          const result = await api('/api/switch', {
+            method: 'POST',
+            body: JSON.stringify({ account: account.id }),
+          });
+          const parts = [`已切换到${account.label}：${result.provider} / ${result.model}`];
+          if (result.warnings && result.warnings.length) parts.push(result.warnings.join(' '));
+          toast(parts.join('　'));
+          await refresh();
+        } catch (error) {
+          toast(`切换失败：${error.message}${error.hint ? `（${error.hint}）` : ''}`, true);
+        } finally {
+          state.busy = false;
+          renderCards();
+        }
+      }
+
+      async function testConnection(button, card, account) {
+        if (state.busy) return;
+        button.disabled = true;
+        const original = button.textContent;
+        button.textContent = '测试中…';
+        try {
+          const result = await api('/api/test', {
+            method: 'POST',
+            body: JSON.stringify({ account: account.id }),
+          });
+          let box = card.querySelector('.test-result');
+          if (!box) {
+            box = el('div', 'test-result');
+            card.append(box);
+          }
+          box.className = `test-result ${result.ok ? 'ok' : 'bad'}`;
+          box.textContent = `${result.ok ? '连接正常' : '连接失败'}（HTTP ${result.status || '—'}，${result.ms} ms）：${result.message}`;
+        } catch (error) {
+          toast(`测试失败：${error.message}`, true);
+        } finally {
+          button.disabled = false;
+          button.textContent = original;
+        }
+      }
+
+      const modal = document.getElementById('modal');
+      const form = document.getElementById('accountForm');
+      const formError = document.getElementById('formError');
+
+      function slugify(value) {
+        return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      }
+
+      function refFor(id) {
+        return `${String(id).toUpperCase().replace(/[^A-Z0-9]+/g, '_')}_API_KEY`;
+      }
+
+      function showFormError(message) {
+        formError.textContent = message;
+        formError.classList.remove('hidden');
+      }
+
+      let editingId = null;
+      const STRUCTURAL_FIELDS = ['provider', 'baseURL', 'api', 'key', 'models', 'contextWindow', 'maxTokens', 'saveKeyInConfig'];
+
+      function setStructuralEnabled(enabled) {
+        for (const name of STRUCTURAL_FIELDS) {
+          const field = form.elements[name];
+          if (field) field.disabled = !enabled;
+        }
+        document.getElementById('pullModels').disabled = !enabled;
+      }
+
+      function openModal() {
+        editingId = null;
+        form.reset();
+        form.elements.id.readOnly = false;
+        form.elements.credentialRef.value = '';
+        form.elements.key.placeholder = 'sk-...';
+        formError.classList.add('hidden');
+        formError.textContent = '';
+        document.getElementById('modalTitle').textContent = '新增 OpenAI 兼容账号';
+        setStructuralEnabled(true);
+        modal.classList.remove('hidden');
+        setTimeout(() => form.elements.id.focus(), 30);
+      }
+
+      function openEdit(account) {
+        editingId = account.id;
+        form.reset();
+        formError.classList.add('hidden');
+        formError.textContent = '';
+        document.getElementById('modalTitle').textContent = `编辑账号：${account.label}`;
+        form.elements.id.value = account.id;
+        form.elements.id.readOnly = true;
+        form.elements.label.value = account.label;
+        form.elements.subtitle.value = account.subtitle || '';
+        form.elements.provider.value = account.provider;
+        form.elements.credentialRef.value = account.credentialRef || refFor(account.id);
+        form.elements.baseURL.value = (account.detail && account.detail.baseURL) || '';
+        form.elements.api.value = (account.detail && account.detail.api) || 'openai-completions';
+        const models = Array.isArray(account.models) ? account.models : [];
+        form.elements.models.value = models
+          .map((item) => (typeof item === 'string' ? item : item.id))
+          .join('\n');
+        form.elements.key.value = '';
+        form.elements.key.placeholder = account.keyConfigured ? '已配置；留空表示不修改' : '尚未配置，可在此填写';
+        form.elements.saveKeyInConfig.checked = Boolean(account.keyInConfig);
+        const windows = new Set(models.filter((item) => typeof item === 'object' && item.contextWindow).map((item) => item.contextWindow));
+        const outputs = new Set(models.filter((item) => typeof item === 'object' && item.maxTokens).map((item) => item.maxTokens));
+        form.elements.contextWindow.value = windows.size === 1 ? [...windows][0] : '';
+        form.elements.maxTokens.value = outputs.size === 1 ? [...outputs][0] : '';
+        const editable = account.kind === 'openai';
+        setStructuralEnabled(editable);
+        modal.classList.remove('hidden');
+        setTimeout(() => form.elements.label.focus(), 30);
+      }
+
+      function closeModal() {
+        editingId = null;
+        modal.classList.add('hidden');
+      }
+
+      document.getElementById('addAccount').addEventListener('click', openModal);
+      document.getElementById('modalClose').addEventListener('click', closeModal);
+      document.getElementById('cancelAdd').addEventListener('click', closeModal);
+      modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(); });
+      document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModal(); closeDelete(); } });
+
+      form.elements.id.addEventListener('input', () => {
+        const id = slugify(form.elements.id.value);
+        form.elements.credentialRef.value = id ? refFor(id) : '';
+      });
+
+      document.getElementById('pullModels').addEventListener('click', async () => {
+        const baseURL = form.elements.baseURL.value.trim();
+        const key = form.elements.key.value.trim();
+        formError.classList.add('hidden');
+        if (!baseURL) return showFormError('请先填写接口地址。');
+        if (!key) return showFormError('请先填写 API Key 才能拉取模型。');
+        const button = document.getElementById('pullModels');
+        const original = button.textContent;
+        button.disabled = true;
+        button.textContent = '拉取中…';
+        try {
+          const result = await api('/api/discover', {
+            method: 'POST',
+            body: JSON.stringify({ baseURL, key }),
+          });
+          form.elements.models.value = result.ids.join('\n');
+          toast(`拉取到 ${result.count} 个模型，确认后保存即可。`);
+        } catch (error) {
+          showFormError(error.message);
+        } finally {
+          button.disabled = false;
+          button.textContent = original;
+        }
+      });
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        formError.classList.add('hidden');
+        const isEdit = Boolean(editingId);
+        const payload = {
+          id: isEdit ? editingId : form.elements.id.value.trim(),
+          label: form.elements.label.value.trim(),
+          subtitle: form.elements.subtitle.value.trim(),
+          provider: form.elements.provider.value.trim(),
+          baseURL: form.elements.baseURL.value.trim(),
+          api: form.elements.api.value,
+          key: form.elements.key.value.trim(),
+          models: form.elements.models.value,
+          contextWindow: form.elements.contextWindow.value,
+          maxTokens: form.elements.maxTokens.value,
+          saveKeyInConfig: form.elements.saveKeyInConfig.checked,
+        };
+        const submit = form.querySelector('button[type="submit"]');
+        const original = submit.textContent;
+        submit.disabled = true;
+        submit.textContent = '保存中…';
+        try {
+          const result = await api(isEdit ? '/api/accounts/update' : '/api/accounts', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+          });
+          closeModal();
+          if (isEdit) {
+            const parts = [`已保存「${result.account.label}」`];
+            if (result.keyWritten) parts.push(result.keySavedInConfig ? 'Key 已更新并保存到 accounts.json' : 'Key 已更新到凭据库');
+            if (result.warnings && result.warnings.length) parts.push(result.warnings.join(' '));
+            toast(parts.join('；'));
+          } else {
+            toast(
+              `已新增「${result.account.label}」：${result.account.models.length} 个模型` +
+                `${result.discovered ? '（自动发现）' : ''}` +
+                `${result.keyWritten ? (result.keySavedInConfig ? '，Key 已写入凭据库并保存到 accounts.json' : '，Key 已写入凭据库') : '，未填 Key'}`,
+            );
+          }
+          await refresh();
+        } catch (error) {
+          showFormError(error.message);
+        } finally {
+          submit.disabled = false;
+          submit.textContent = original;
+        }
+      });
+
+      let pendingDelete = null;
+      const deleteModal = document.getElementById('deleteModal');
+      const deleteText = document.getElementById('deleteText');
+      const deleteError = document.getElementById('deleteError');
+      const deleteRemoveKey = document.getElementById('deleteRemoveKey');
+      const deleteConfirm = document.getElementById('deleteConfirm');
+
+      function openDelete(account) {
+        pendingDelete = account;
+        deleteError.classList.add('hidden');
+        deleteError.textContent = '';
+        deleteRemoveKey.checked = false;
+        const note = account.active
+          ? '它是当前默认账号，删除后会自动切换到另一个账号。'
+          : '它当前不是默认账号。';
+        deleteText.textContent =
+          `确定删除「${account.label}」（${account.provider}）？` +
+          `会从 accounts.json 移除，并删除工具生成的供应商块。${note}`;
+        deleteModal.classList.remove('hidden');
+      }
+
+      function closeDelete() {
+        pendingDelete = null;
+        deleteModal.classList.add('hidden');
+      }
+
+      document.getElementById('deleteClose').addEventListener('click', closeDelete);
+      document.getElementById('deleteCancel').addEventListener('click', closeDelete);
+      deleteModal.addEventListener('click', (event) => { if (event.target === deleteModal) closeDelete(); });
+
+      deleteConfirm.addEventListener('click', async () => {
+        if (!pendingDelete) return;
+        const account = pendingDelete;
+        deleteConfirm.disabled = true;
+        const original = deleteConfirm.textContent;
+        deleteConfirm.textContent = '删除中…';
+        deleteError.classList.add('hidden');
+        try {
+          const result = await api('/api/accounts/delete', {
+            method: 'POST',
+            body: JSON.stringify({ id: account.id, removeKey: deleteRemoveKey.checked }),
+          });
+          closeDelete();
+          const parts = [`已删除「${account.label}」`];
+          if (result.switchedTo) parts.push(`默认已切到 ${result.switchedTo.label} / ${result.switchedTo.model}`);
+          if (result.keyRemoved) parts.push('Key 已从凭据库移除');
+          if (result.warnings && result.warnings.length) parts.push(result.warnings.join(' '));
+          toast(parts.join('；'));
+          await refresh();
+        } catch (error) {
+          deleteError.textContent = `${error.message}${error.hint ? `（${error.hint}）` : ''}`;
+          deleteError.classList.remove('hidden');
+        } finally {
+          deleteConfirm.disabled = false;
+          deleteConfirm.textContent = original;
+        }
+      });
+
+      document.getElementById('refresh').addEventListener('click', () => {
+        refresh();
+        toast('已刷新');
+      });
+
+      refresh();
+      setInterval(refresh, 15000);
+    </script>
+  </body>
+</html>

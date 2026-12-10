@@ -1,0 +1,16 @@
+# ---- 运行时数据（含凭据备份、机器相关状态） ----
+dsh-account-switch/data/*
+!dsh-account-switch/data/.gitkeep
+dsh-account-switch/links/
+
+# ---- 防止误提交的敏感文件 ----
+**/.credentials*
+**/auth.json
+**/*apiKey*
+**/secrets.json
+
+# ---- 通用 ----
+node_modules/
+*.log
+*.tmp
+*.bak

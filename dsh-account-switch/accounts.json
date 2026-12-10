@@ -1,0 +1,62 @@
+{
+  "port": 17877,
+  "accounts": [
+    {
+      "id": "bailian",
+      "label": "百炼",
+      "subtitle": "阿里云百炼 · token-plan",
+      "provider": "bailian-tpp",
+      "model": "deepseek-v4.1-flash-1017",
+      "credentialRef": "BAILIAN_API_KEY",
+      "accent": "#6d5efc"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "subtitle": "packycode · OpenAI Responses",
+      "provider": "codex-packycode",
+      "credentialRef": "CODEX_API_KEY",
+      "accent": "#0f9d74",
+      "contextWindow": 272000,
+      "maxTokens": 128000,
+      "reasoningEfforts": [
+        "minimal",
+        "low",
+        "medium",
+        "high"
+      ],
+      "excludeModels": [
+        "codex-auto-review"
+      ],
+      "fallbackModels": [
+        "gpt-6-sol",
+        "gpt-6.2-sol",
+        "gpt-6.1-sol",
+        "gpt-6.2-astra",
+        "gpt-6-astra",
+        "gpt-6.1-terra",
+        "gpt-5.6-sol"
+      ]
+    },
+    {
+      "id": "ttyai",
+      "label": "DeepSeek (ttyai)",
+      "subtitle": "api.ttyai.cc · OpenAI 兼容",
+      "provider": "deepseek-ttyai",
+      "kind": "openai",
+      "baseURL": "https://api.ttyai.cc/v1",
+      "api": "openai-responses",
+      "credentialRef": "TTYAI_API_KEY",
+      "accent": "#2563eb",
+      "model": "deepseek-v4.1-flash",
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash"
+        },
+        {
+          "id": "deepseek-v4-pro"
+        }
+      ]
+    }
+  ]
+}
