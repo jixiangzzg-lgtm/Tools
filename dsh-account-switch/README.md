@@ -142,7 +142,39 @@ Codex 侧由脚本从网关 `GET /models` 自动发现（缓存在 `data\models-
 
 `gpt-6-sol`、`gpt-6.2-sol`、`gpt-6.1-sol`、`gpt-6.2-astra`、`gpt-6-astra`、`gpt-6.1-terra`、`gpt-5.6-sol`；`codex-auto-review` 是内部审阅模型，默认排除。
 
-ttyai 侧为静态清单 `deepseek-chat`、`deepseek-reasoner`；上下文/输出上限按 131072 / 8192、65536 声明，如果端点能力不同，改 `accounts.json` 对应字段即可。
+ttyai 侧当前为 `deepseek-v4-pro`、`deepseek-v4.1-flash`；上下文/输出上限按账号里的 `contextWindow` / `maxTokens` 声明，如果端点能力不同，改 `accounts.json` 对应字段即可。
+
+## 模型指纹验证（tools/verify-model.mjs）
+
+用来判断两个账号上的同名模型是否“同一个东西”：比较 tokenizer 计数、确定性输出、固定前缀、logprobs 支持情况。默认对比 `ttyai` 与 `bailian` 的同名模型。
+
+```powershell
+# 默认：两个账号模型列表的交集
+node tools/verify-model.mjs
+
+# 只测指定模型
+node tools/verify-model.mjs --models deepseek-v4-pro,deepseek-v4.1-flash
+
+# 换账号、输出 JSON 报告
+node tools/verify-model.mjs --a ttyai --b bailian --models deepseek-v4-pro --json report.json
+
+# 跳过 logprobs / system prompt 探测，只跑 tokenizer + 确定性题
+node tools/verify-model.mjs --quick
+```
+
+判读方式：
+
+- **tokenizer 差值恒定**：同一 tokenizer；差值为 0 表示请求模板也一致，非 0 表示其中一侧有固定 token 前缀（system prompt / 模板差异）。
+- **差值随文本乱跳**：疑似不同 tokenizer / 模型家族，基本可以判定“换皮”。
+- **确定性题逐字一致率高**：同版本、同权重的可能性大；只差个别开放题通常是提示词/采样差异。
+- **logprobs 两边都支持**：可进一步比 top-k 概率分布，这是最硬的文本侧证据。
+
+说明：
+
+- 验证统一走 `/chat/completions`（即使账号配置为 `openai-responses`），两个端点都支持；输出会打印账号实际协议。
+- 只读取本机 DSH 凭据库，不打印 Key；`--json` 报告只含模型输出和计数。
+- 脚本默认 IPv4 优先；ttyai 走 Cloudflare，遇到偶发连接重置会自动重试 3 次。直连不通时可配合 `HTTPS_PROXY` + `node --use-env-proxy`。
+- 百炼本身也是第三方托管，不是 DeepSeek 官方 API；严格基准应拿官方 Key 对照。量化/权重替换无法仅靠文本判定。
 
 ## 原理与边界
 
@@ -162,6 +194,7 @@ dsh-account-switch\
   server.mjs             本地服务（127.0.0.1:17877）
   switch.mjs             命令行入口（status/switch/sync/test/models/set-key）
   lib\switch-core.mjs    解析、改写配置、导入凭据
+  tools\verify-model.mjs 模型指纹验证（tokenizer/确定性输出/logprobs）
   web\index.html         切换面板
   links\                 指向来源的软链接/junction
   data\state.json        每个账号最近使用的模型
