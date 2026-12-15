@@ -30,7 +30,7 @@
 
 - 面板按账号显示供应商、模型下拉框、凭据状态和当前默认账号。
 - 右上角「＋ 新增账号」可以在页面里登记新的 OpenAI 兼容账号（含拉取模型、可选保存 Key）；「刷新状态」会重新读取 `accounts.json`，手改 JSON 后点一下即可。
-- 每张卡片上的「编辑」可以改显示名称、接口地址、协议、模型和 Key（Codex/百炼只能改名称与说明）；「删除」会从 `accounts.json` 移除账号、删掉工具生成的供应商块，删的是当前默认账号时会自动切到另一个可用账号，可选同时删除凭据库里的 Key。
+- 每张卡片上的「编辑」可以改显示名称、接口地址、协议、模型和 Key（Codex 只能改名称与说明；百炼已按 openai 账号管理，可正常编辑模型）；「删除」会从 `accounts.json` 移除账号、删掉工具生成的供应商块，删的是当前默认账号时会自动切到另一个可用账号，可选同时删除凭据库里的 Key。
 - 点「切换到此账号」：
   - 把 `agent-default-model` 的 `provider` / `model` 改成目标账号（可在下拉框里先选模型）；
   - 首次切到某个账号时，在 `llm-pi-ai` 下生成该账号的供应商块（带 `dsh-account-switch: <provider> provider (managed)` 标记）；
@@ -93,7 +93,7 @@ Key 的去向：
 |---|---|
 | `id` | 账号短名，切换命令和 URL 用；小写字母/数字/连字符 |
 | `provider` | 写进 DSH profile 的供应商 key，需唯一 |
-| `kind` | `openai`（静态端点）/ `native`（profile 手工维护）/ `codex`（读 Codex 配置） |
+| `kind` | `openai`（静态端点，可编辑）/ `native`（旧版 profile 手工维护）/ `codex`（读 Codex 配置） |
 | `baseURL` / `api` | 接口地址与协议：`openai-completions` 或 `openai-responses` |
 | `credentialRef` | 凭据库里的引用名，默认 `<ID>_API_KEY` |
 | `model` / `models` | 默认模型与全部模型；`models` 可写字符串或带 `contextWindow` / `maxTokens` / `reasoningEfforts` 的对象 |
@@ -122,8 +122,10 @@ Key 的去向：
   - 改的若是当前默认账号，会立即重写 profile 里的供应商块并更新默认模型；
   - 已有模型的 `contextWindow` / `maxTokens` 会按 id 保留；新增模型才套用表单里的全局值；
   - Key 留空表示不修改；填了新 Key 会写入凭据库，勾选则同时存进 `accounts.json`；
+  - 「拉取模型」在编辑模式下直接使用凭据库里的 Key（Key 输入框可留空），拉取后点「保存修改」生效；新增账号仍需先填 Key；
+  - 百炼的 `/models` 会返回 25 个模型，其中含图片/音频/视频等非对话模型，按需删除对应行；
   - 供应商名改成新值时，旧的受管块会被移除，新块在保存时（当前账号）或下次切换时生成。
-- **codex / native（百炼）账号**：只能改显示名称与副标题，其余字段禁用；地址/模型请改对应来源或 profile。
+- **codex 账号**：只能改显示名称与副标题，其余字段禁用；地址/模型请改 `.codex\config.toml`。
 
 ### 删除账号
 
@@ -132,7 +134,7 @@ Key 的去向：
 - 从 `accounts.json` 删除条目并备份原文件；
 - 删除工具生成的供应商块（带 `dsh-account-switch` 标记的 codex / openai 账号）；
 - 删除的是当前默认账号时，自动切到另一个**已在 profile 中有供应商块**的账号；如果其它账号都还没生成过块，会拒绝并提示先切换一次；
-- `kind: "native"`（百炼）的供应商块是手工维护的，不会自动删除，只给提示；
+- `kind: "native"` 的供应商块由 profile 手工维护，不会自动删除，只给提示；
 - 默认**保留**凭据库里的 Key，避免误删；勾选「同时删除凭据库中的 Key」或加 `--remove-key` 才会删除；
 - 至少保留一个账号，最后一个不能删。
 
@@ -214,7 +216,7 @@ dsh-account-switch\
 - **新增账号后切过去报 `MISSING_CREDENTIAL`**：Key 没进新机器的凭据库。若账号里有 `apiKey`，再切一次会自动导入；否则执行 `set-key`。
 - **手改 accounts.json 后没变化**：JSON 语法错误或没点「刷新状态」；面板保存时会提示具体错误。
 - **删除当前账号时报 `NO_READY_FALLBACK`**：其它账号还没在 profile 里生成过供应商块；先切换到其中一个账号（生成块），再回来删除。
-- **删除百炼后它的模型还在列表里**：百炼的供应商块由 profile 手工维护，工具不自动删；需要手动移除 `bailian-tpp` 段。
+- **删除旧 native 账号后它的模型还在列表里**：native 的供应商块由 profile 手工维护，工具不自动删；需要手动移除对应 provider 段。
 - **双击 start.cmd 没有打开浏览器**：本机默认 http 关联指向已不存在的 `2345Explorer.exe`，面板会自动回退到 Chrome/Edge；也可手动访问 `http://127.0.0.1:17877/`。
 - **不想弹 UAC**：`powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -NoElevate`，无软链接权限时自动回退 junction。
 - **新账号切换后报 `MISSING_CREDENTIAL`**：Key 没写进真实凭据库，重新执行 `set-key`；确认 `links\dsh-credentials.yaml` 仍是软链接。

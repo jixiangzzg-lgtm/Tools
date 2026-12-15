@@ -4,11 +4,62 @@
     {
       "id": "bailian",
       "label": "百炼",
+      "displayName": "阿里云百炼",
       "subtitle": "阿里云百炼 · token-plan",
       "provider": "bailian-tpp",
-      "model": "deepseek-v4.1-flash-1017",
+      "kind": "openai",
+      "baseURL": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1",
+      "api": "openai-completions",
       "credentialRef": "BAILIAN_API_KEY",
-      "accent": "#6d5efc"
+      "accent": "#6d5efc",
+      "model": "deepseek-v4.1-flash-1017",
+      "models": [
+        {
+          "id": "auto"
+        },
+        {
+          "id": "qwen4-max-preview"
+        },
+        {
+          "id": "qwen4-max"
+        },
+        {
+          "id": "qwen3.8-max"
+        },
+        {
+          "id": "qwen3.8-flash"
+        },
+        {
+          "id": "qwen3.7-max"
+        },
+        {
+          "id": "qwen3.7-plus"
+        },
+        {
+          "id": "qwen3.6-flash"
+        },
+        {
+          "id": "deepseek-v4.1-flash"
+        },
+        {
+          "id": "deepseek-v4.1-flash-1017"
+        },
+        {
+          "id": "deepseek-v4-pro"
+        },
+        {
+          "id": "deepseek-v4-pro-0813"
+        },
+        {
+          "id": "deepseek-v4-flash-0731"
+        },
+        {
+          "id": "glm-5.3"
+        },
+        {
+          "id": "glm-5.2"
+        }
+      ]
     },
     {
       "id": "codex",

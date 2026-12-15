@@ -631,9 +631,10 @@
       document.getElementById('pullModels').addEventListener('click', async () => {
         const baseURL = form.elements.baseURL.value.trim();
         const key = form.elements.key.value.trim();
+        const accountId = editingId;
         formError.classList.add('hidden');
-        if (!baseURL) return showFormError('请先填写接口地址。');
-        if (!key) return showFormError('请先填写 API Key 才能拉取模型。');
+        if (!baseURL && !accountId) return showFormError('请先填写接口地址。');
+        if (!key && !accountId) return showFormError('请先填写 API Key 才能拉取模型。');
         const button = document.getElementById('pullModels');
         const original = button.textContent;
         button.disabled = true;
@@ -641,10 +642,14 @@
         try {
           const result = await api('/api/discover', {
             method: 'POST',
-            body: JSON.stringify({ baseURL, key }),
+            body: JSON.stringify({ account: accountId || undefined, baseURL, key }),
           });
           form.elements.models.value = result.ids.join('\n');
-          toast(`拉取到 ${result.count} 个模型，确认后保存即可。`);
+          toast(
+            `拉取到 ${result.count} 个模型，已填入列表` +
+              `${accountId ? '，点「保存修改」后生效' : '，确认后保存即可'}。` +
+              `${result.ids.some((id) => /image|audio|video|tts|embedding|rerank/i.test(id)) ? '（含非对话模型，可自行删行）' : ''}`,
+          );
         } catch (error) {
           showFormError(error.message);
         } finally {

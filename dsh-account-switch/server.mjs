@@ -9,6 +9,7 @@ import {
   SwitchError,
   createAccount,
   deleteAccount,
+  discoverAccountModels,
   discoverEndpoint,
   updateAccount,
   readStatus,
@@ -130,6 +131,13 @@ const server = http.createServer(async (request, response) => {
     }
     if (url.pathname === '/api/discover' && request.method === 'POST') {
       const body = await readBody(request);
+      if (body.account) {
+        return sendJson(response, 200, await discoverAccountModels(body.account, {
+          root: ROOT,
+          baseURL: body.baseURL,
+          key: body.key,
+        }));
+      }
       return sendJson(response, 200, await discoverEndpoint({ baseURL: body.baseURL, key: body.key }));
     }
     if (url.pathname === '/api/test' && request.method === 'POST') {

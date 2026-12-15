@@ -437,13 +437,13 @@ function upsertProviderBlock(text, spec) {
   const childIndent = ' '.repeat(providersIndent + 2);
 
   // 删除旧版（无标记）同名供应商块，避免 YAML 重复键。
-  const legacyRe = new RegExp(`^${' '.repeat(providersIndent)}${escapeRegExp(providerId)}:\\s*$`);
+  const legacyRe = new RegExp(`^${' '.repeat(providersIndent + 2)}${escapeRegExp(providerId)}:\\s*$`);
   for (let i = providersIndex + 1; i < lines.length; i++) {
     if (legacyRe.test(lines[i])) {
       let end = i + 1;
       while (end < lines.length) {
         const line = lines[end];
-        if (line.trim() === '' || indentOf(line) > providersIndent) {
+        if (line.trim() === '' || indentOf(line) > providersIndent + 1) {
           end++;
           continue;
         }
@@ -515,11 +515,11 @@ function removeProviderBlock(text, providerId, markerKey) {
   }
   if (providersIndex === -1) return text;
   const providersIndent = indentOf(lines[providersIndex]);
-  const keyRe = new RegExp(`^${' '.repeat(providersIndent)}${escapeRegExp(providerId)}:\\s*$`);
+  const keyRe = new RegExp(`^${' '.repeat(providersIndent + 2)}${escapeRegExp(providerId)}:\\s*$`);
   for (let i = providersIndex + 1; i < lines.length; i++) {
     if (keyRe.test(lines[i])) {
       let end = i + 1;
-      while (end < lines.length && (lines[end].trim() === '' || indentOf(lines[end]) > providersIndent)) end++;
+      while (end < lines.length && (lines[end].trim() === '' || indentOf(lines[end]) > providersIndent + 1)) end++;
       lines.splice(i, end - i);
       break;
     }
@@ -1272,6 +1272,47 @@ export async function listModels(accountId, root = APP_ROOT) {
     throw new SwitchError('DISCOVERY_FAILED', '模型列表内容无法解析。');
   }
   return { ok: true, account: account.id, baseURL: String(baseURL), count: ids.length, ids };
+}
+
+/** 用已登记账号的地址与凭据拉取模型；Key 可临时覆盖，留空则用凭据库里的。 */
+export async function discoverAccountModels(accountId, options = {}) {
+  const root = options.root || APP_ROOT;
+  const cfg = loadConfig(root);
+  const account = cfg.accounts.find((item) => item.id === accountId);
+  if (!account) throw new SwitchError('UNKNOWN_ACCOUNT', `未知账号：${accountId}`);
+  const kind = account.kind || (account.id === 'codex' ? 'codex' : account.baseURL ? 'openai' : 'native');
+  const paths = resolvePaths(root);
+
+  let baseURL = String(options.baseURL || account.baseURL || '').trim();
+  let key = String(options.key || '').trim() || accountApiKey(account);
+
+  if (!key) {
+    let credentialsText = '';
+    try {
+      if (paths.dsh) credentialsText = fs.readFileSync(paths.dsh.credentials, 'utf8');
+    } catch {
+      /* ignore */
+    }
+    key = getRefValue(credentialsText, account.credentialRef);
+  }
+  if (!baseURL && kind === 'codex' && paths.codex) {
+    try {
+      const route = codexRoute(paths.codex.config);
+      baseURL = route.baseURL;
+      if (!key) key = readAuthKey(paths.codex.auth);
+    } catch {
+      /* fall through */
+    }
+  }
+  if (!baseURL) {
+    throw new SwitchError('INVALID_BASE_URL', `账号 ${account.label} 没有 baseURL，无法拉取模型。`);
+  }
+  if (!key) {
+    throw new SwitchError('AUTH_KEY_MISSING', `凭据库中没有 ${account.credentialRef}，请先填写或写入 Key。`);
+  }
+
+  const result = await discoverEndpoint({ baseURL, key });
+  return { ...result, account: account.id };
 }
 
 function slugify(value) {
