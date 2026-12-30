@@ -13,7 +13,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-也可以直接双击 `bin\PasteTool.exe`。程序启动后显示历史面板；关闭面板后继续驻留系统托盘。
+也可以直接双击 `Start-PasteTool.cmd`；它会在缺少 `bin\PasteTool.exe` 时自动编译后启动程序。已有可执行文件时，也可以直接双击 `bin\PasteTool.exe`。程序启动后显示历史面板；关闭面板后继续驻留系统托盘。
+
+注意：Windows 双击 `run.ps1` 可能会用文本编辑器打开脚本；如需从 PowerShell 手动启动，请使用上面的命令，日常双击请使用 `Start-PasteTool.cmd`。
 
 ## 使用
 
